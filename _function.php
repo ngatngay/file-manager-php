@@ -490,10 +490,7 @@ function app_reinstall(array $update): bool|string
             }
 
             $config_name = basename(APP_CONFIG_FILE);
-            if (
-                $zip->locateName('.env', Zip::FL_NODIR) !== false
-                || $zip->locateName($config_name, Zip::FL_NODIR) !== false
-            ) {
+            if ($zip->locateName($config_name, Zip::FL_NODIR) !== false) {
                 return 'File ZIP chứa file cấu hình.';
             }
 
