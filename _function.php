@@ -489,14 +489,21 @@ function app_reinstall(array $update): bool|string
                 return 'File ZIP không khớp với thông tin cập nhật.';
             }
 
+            $config_name = basename(APP_CONFIG_FILE);
+            if (
+                $zip->locateName('.env', Zip::FL_NODIR) !== false
+                || $zip->locateName($config_name, Zip::FL_NODIR) !== false
+            ) {
+                return 'File ZIP chứa file cấu hình.';
+            }
+
             if (!mkdir($dir_new, 0755)) {
                 return 'Không thể tạo thư mục cập nhật.';
             }
 
             $cleanup_new = true;
-            $config_new = $dir_new . '/.env.php';
 
-            if (!copy(APP_CONFIG_FILE, $config_new)) {
+            if (!copy(APP_CONFIG_FILE, $dir_new . '/' . $config_name)) {
                 return 'Không thể sao chép file cấu hình.';
             }
 
@@ -505,18 +512,6 @@ function app_reinstall(array $update): bool|string
             }
         } finally {
             $zip->close();
-        }
-
-        $required = ['_init.php', '_function.php', 'index.php', 'login.php', 'version.json', 'vendor/autoload.php'];
-        foreach ($required as $name) {
-            if (!is_file($dir_new . '/' . $name)) {
-                return 'Bản cập nhật thiếu file ' . $name . '.';
-            }
-        }
-
-        $config = file_get_contents(APP_CONFIG_FILE);
-        if ($config === false || $config === '' || !is_file($config_new) || $config !== file_get_contents($config_new)) {
-            return 'File cấu hình không khớp với bản gốc.';
         }
 
         if (!rename($dir, $dir_old)) {
