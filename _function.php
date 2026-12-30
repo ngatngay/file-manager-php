@@ -454,6 +454,17 @@ function app_get_update(): array
 
 function app_reinstall(array $update): bool|string
 {
+    $dir = __DIR__;
+
+    do {
+        $id = bin2hex(random_bytes(8));
+        $dir_new = $dir . '_new_' . $id;
+        $dir_old = $dir . '_old_' . $id;
+    } while (file_exists($dir_new) || file_exists($dir_old));
+
+    // Nạp hàm xóa trước khi đổi tên thư mục chứa autoloader.
+    $remove = Fs::remove(...);
+    $cleanup_new = false;
     $file = create_tmp_file('reinstall');
 
     if ($file === false) {
@@ -478,17 +489,77 @@ function app_reinstall(array $update): bool|string
                 return 'File ZIP không khớp với thông tin cập nhật.';
             }
 
-            if (!$zip->extractTo(__DIR__)) {
-                return 'Không thể giải nén bản cập nhật.';
+            for ($i = 0; $i < $zip->numFiles; ++$i) {
+                $name = $zip->getNameIndex($i);
+                if (
+                    $name === false
+                    || str_starts_with($name, '/')
+                    || str_contains($name, '\\')
+                    || str_contains($name, ':')
+                    || preg_match('~(^|/)(\.\.|\.env\.php)[ .]*(/|$)~iD', $name)
+                ) {
+                    return 'File ZIP chứa đường dẫn không hợp lệ hoặc file cấu hình.';
+                }
             }
 
-            return true;
+            if (!mkdir($dir_new, 0755)) {
+                return 'Không thể tạo thư mục cập nhật.';
+            }
+
+            $cleanup_new = true;
+            $config_new = $dir_new . '/.env.php';
+
+            if (!copy(APP_CONFIG_FILE, $config_new)) {
+                return 'Không thể sao chép file cấu hình.';
+            }
+
+            if (!$zip->extractTo($dir_new)) {
+                return 'Không thể giải nén bản cập nhật.';
+            }
         } finally {
             $zip->close();
         }
+
+        $required = ['_init.php', '_function.php', 'index.php', 'login.php', 'version.json', 'vendor/autoload.php'];
+        foreach ($required as $name) {
+            if (!is_file($dir_new . '/' . $name)) {
+                return 'Bản cập nhật thiếu file ' . $name . '.';
+            }
+        }
+
+        $config = file_get_contents(APP_CONFIG_FILE);
+        if ($config === false || $config === '' || !is_file($config_new) || $config !== file_get_contents($config_new)) {
+            return 'File cấu hình không khớp với bản gốc.';
+        }
+
+        if (!rename($dir, $dir_old)) {
+            return 'Không thể đổi tên thư mục hiện tại.';
+        }
+
+        if (!rename($dir_new, $dir)) {
+            if (!rename($dir_old, $dir)) {
+                return 'Không thể khôi phục phiên bản cũ. Vui lòng khôi phục thủ công từ thư mục ' . $dir_old;
+            }
+
+            return 'Cập nhật thất bại, đã khôi phục phiên bản cũ.';
+        }
+
+        $cleanup_new = false;
+        try {
+            $removed = $remove($dir_old);
+        } catch (Throwable) {
+            $removed = false;
+        }
+
+        if (!$removed) {
+            return 'Đã cập nhật thành công nhưng không thể xóa thư mục cũ ' . $dir_old;
+        }
+
+        return true;
     } finally {
-        if (file_exists($file)) {
-            @unlink($file);
+        @unlink($file);
+        if ($cleanup_new) {
+            $remove($dir_new);
         }
     }
 }
