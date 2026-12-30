@@ -489,19 +489,6 @@ function app_reinstall(array $update): bool|string
                 return 'File ZIP không khớp với thông tin cập nhật.';
             }
 
-            for ($i = 0; $i < $zip->numFiles; ++$i) {
-                $name = $zip->getNameIndex($i);
-                if (
-                    $name === false
-                    || str_starts_with($name, '/')
-                    || str_contains($name, '\\')
-                    || str_contains($name, ':')
-                    || preg_match('~(^|/)(\.\.|\.env\.php)[ .]*(/|$)~iD', $name)
-                ) {
-                    return 'File ZIP chứa đường dẫn không hợp lệ hoặc file cấu hình.';
-                }
-            }
-
             if (!mkdir($dir_new, 0755)) {
                 return 'Không thể tạo thư mục cập nhật.';
             }
