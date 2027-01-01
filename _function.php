@@ -18,17 +18,6 @@ function request(): Request
     return $instance;
 }
 
-function response_api($data)
-{
-    $data = array_merge([
-        'status' => false,
-        'msg' => 'Lỗi máy chủ',
-        'data' => null
-    ], $data);
-    Http::response($data)->send();
-    exit;
-}
-
 
 // ========
 //
@@ -352,17 +341,6 @@ function movedir($old, $new, $isParent = true)
     return false;
 }
 
-
-if (!function_exists('str_ends_with')) {
-    function str_ends_with($haystack, $needle)
-    {
-        $length = strlen((string) $needle);
-        if ($length == 0) {
-            return true;
-        }
-        return (substr((string) $haystack, -$length) === $needle);
-    }
-}
 
 // chi dung de doc tat ca file
 function read_full_dir($path, $excludes = [])

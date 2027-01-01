@@ -8,10 +8,6 @@ function reload() {
 
 // SIDEBAR MENU
 
-function toggle_menu() {
-    document.body.classList.toggle("has-menu");
-}
-
 document.addEventListener("click", function (e) {
     var target_id = e.target.id;
     if (target_id === "nav-menu" || target_id === "menu-overlay" || (document.body.classList.contains("has-menu") && e.target.closest(".menu-toggle a:not(.no-pusher)"))) {
